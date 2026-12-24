@@ -30,6 +30,8 @@ html.dark .hl {
 }
 html:has(.hl) { background: #f4f1e8; }
 html.dark:has(.hl) { background: #0f1216; }
+/* iOS Safari tints the status bar with the body's background, so body takes the page colour too */
+body:has(.hl) { background: inherit; }
 
 /* ---------------------------------------------------------------- page */
 .hl {

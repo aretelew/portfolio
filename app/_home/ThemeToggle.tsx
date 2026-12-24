@@ -27,22 +27,40 @@ function flip(button: HTMLButtonElement) {
   syncPressed(button);
 }
 
-function toggle(e: MouseEvent<HTMLButtonElement>) {
-  const button = e.currentTarget;
-  if (!document.startViewTransition || prefersReducedMotion()) return flip(button);
-
+/** Flips the theme behind a circle growing out of the button. Resolves once the wipe is over. */
+function wipe(button: HTMLButtonElement) {
   const r = button.getBoundingClientRect();
   const x = r.left + r.width / 2;
   const y = r.top + r.height / 2;
   // far enough to reach the farthest corner of the screen
   const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
 
-  document.startViewTransition(() => flip(button)).ready.then(() => {
+  const transition = document.startViewTransition(() => flip(button));
+  transition.ready.then(() => {
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
       { duration: WIPE_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
     );
   });
+  return transition.finished;
+}
+
+/** iOS Safari colours the strip behind its bottom bar from the page's fixed bottom blur, and keeps
+    the old colour when the theme changes. Dropping the blur for a couple of frames makes it look
+    again. It has to be real frames, after the wipe: a forced reflow isn't enough. */
+function refreshBottomBar() {
+  if (!CSS.supports("-webkit-touch-callout", "none")) return; // only iOS has this property
+  const blur = document.querySelector<HTMLElement>(".hl-blur");
+  if (!blur) return;
+  blur.style.display = "none";
+  requestAnimationFrame(() => requestAnimationFrame(() => { blur.style.display = ""; }));
+}
+
+async function toggle(e: MouseEvent<HTMLButtonElement>) {
+  const button = e.currentTarget;
+  if (!document.startViewTransition || prefersReducedMotion()) flip(button);
+  else await wipe(button);
+  refreshBottomBar();
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
